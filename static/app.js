@@ -1,4 +1,3 @@
-const MODEL_ID = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 const $ = id => document.getElementById(id);
 let engine = null, history = [], busy = false;
 const key = "nova-ai-chat-v2";
@@ -19,13 +18,13 @@ async function loadModel(){
   $("loadModel").disabled=true;$("loadModel").textContent="Загрузка…";$("engineTitle").textContent="Подготовка модели";status(false,"Загрузка модели");
   try{
     const webllm=await import("https://esm.run/@mlc-ai/web-llm");
-    engine=await webllm.CreateMLCEngine(MODEL_ID,{initProgressCallback:r=>{
+    engine=await webllm.CreateMLCEngine($("model").value,{initProgressCallback:r=>{
       const p=Math.round((r.progress||0)*100);$("progressBar").style.width=p+"%";
       $("engineTitle").textContent="Загрузка модели · "+p+"%";$("engineMessage").textContent=r.text||"Скачивание и подготовка модели. Не закрывай вкладку.";
     }});
     $("engineTitle").textContent="NOVA AI готова";$("engineMessage").textContent="Модель загружена и сохранена в кэше браузера.";
     $("progressBar").style.width="100%";$("prompt").disabled=false;$("prompt").placeholder="Напиши сообщение NOVA…";$("send").disabled=false;
-    $("loadModel").textContent="Модель загружена";status(true,"Модель готова");
+    $("loadModel").textContent="Модель загружена";$("model").disabled=true;status(true,"Модель готова");
   }catch(e){engine=null;$("engineTitle").textContent="Не удалось загрузить модель";$("engineMessage").textContent=(e?.message||String(e))+" Проверь WebGPU, драйвер и свободную память.";$("loadModel").disabled=false;$("loadModel").textContent="Повторить загрузку";status(false,"Ошибка загрузки");}
 }
 async function sendMessage(){
@@ -39,8 +38,8 @@ async function sendMessage(){
   }catch(e){out.classList.add("error");out.textContent="Ошибка генерации: "+(e?.message||String(e));history.pop();}
   finally{busy=false;$("send").disabled=false;$("prompt").focus();}
 }
-function reset(){history=[];$("messages").innerHTML="";$("welcome").style.display="";try{localStorage.removeItem(key);}catch{}}
-$("loadModel").addEventListener("click",loadModel);$("send").addEventListener("click",sendMessage);
+function reset(){if(busy)return;history=[];$("messages").innerHTML="";$("welcome").style.display="";try{localStorage.removeItem(key);}catch{}}
+$("loadModel").addEventListener("click",loadModel);$("send").addEventListener("click",sendMessage);$("model").addEventListener("change",()=>{$("engineMessage").textContent="Выбрана модель "+$("model").selectedOptions[0].text+". Нажми «Загрузить модель».";});
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
 $("prompt").addEventListener("input",()=>{$("prompt").style.height="auto";$("prompt").style.height=Math.min($("prompt").scrollHeight,180)+"px";});
 $("newChat").addEventListener("click",reset);$("clearChat").addEventListener("click",reset);

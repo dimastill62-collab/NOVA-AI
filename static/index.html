@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVA AI</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">N</div><div><b>NOVA AI</b><small>LOCAL INTELLIGENCE</small></div></div>
+    <button class="new-chat" id="newChat">＋ Новый чат</button>
+    <div class="side-label">ПРОСТРАНСТВО</div>
+    <div class="side-item active">◈ Чат</div>
+    <div class="side-item">⌁ Локальная модель</div>
+    <div class="side-bottom"><div class="status-dot"></div><span id="connection">Проверка Ollama…</span><div class="side-note">Твои сообщения остаются на этом устройстве.</div></div>
+  </aside>
+  <main class="main">
+    <header><div class="mobile-brand">NOVA AI</div><div class="model-wrap"><span class="tiny-dot"></span><select id="model"><option value="">Загрузка моделей…</option></select></div><button class="icon-btn" id="clearChat" title="Очистить чат">⌫</button></header>
+    <section class="conversation" id="conversation">
+      <div class="welcome" id="welcome"><div class="orb">✳</div><div class="eyebrow">YOUR PRIVATE AI SPACE</div><h1>Привет. Я <span>NOVA</span>.</h1><p>Локальный ИИ-чат без платных API.<br>Задай вопрос, и начнём.</p><div class="suggestions"><button data-prompt="Объясни сложную тему простыми словами">Объясни сложную тему</button><button data-prompt="Помоги написать программу на Python">Помоги с кодом</button><button data-prompt="Предложи идеи для нового проекта">Придумай идеи</button></div></div>
+      <div id="messages" class="messages"></div>
+    </section>
+    <footer><div class="composer"><textarea id="prompt" rows="1" placeholder="Напиши сообщение NOVA…" aria-label="Сообщение"></textarea><button id="send" class="send" title="Отправить">↑</button></div><div class="footer-hint">NOVA AI · Локальная обработка через Ollama</div></footer>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

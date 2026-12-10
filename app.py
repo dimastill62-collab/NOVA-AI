@@ -61,15 +61,15 @@ def chat(body: ChatRequest):
                             item = json.loads(line.decode("utf-8"))
                             content = item.get("message", {}).get("content", "")
                             if content:
-                                yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\\n\\n"
+                                yield f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
                             if item.get("done"):
-                                yield "data: [DONE]\\n\\n"
+                                yield "data: [DONE]\n\n"
                         except json.JSONDecodeError:
                             continue
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            yield f"data: {json.dumps({'error': detail or str(exc)}, ensure_ascii=False)}\\n\\n"
+            yield f"data: {json.dumps({'error': detail or str(exc)}, ensure_ascii=False)}\n\n"
         except Exception as exc:
-            yield f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\\n\\n"
+            yield f"data: {json.dumps({'error': str(exc)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream")

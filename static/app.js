@@ -1,16 +1,49 @@
-const modelSelect=document.getElementById("model");
-const connection=document.getElementById("connection");
-const statusDot=document.querySelector(".status-dot");
-const messagesEl=document.getElementById("messages");
-const welcome=document.getElementById("welcome");
-const promptEl=document.getElementById("prompt");
-const sendBtn=document.getElementById("send");
-let history=[];let busy=false;
-function setStatus(ok,text){connection.textContent=text;statusDot.classList.toggle("ok",ok)}
-async function loadModels(){try{const res=await fetch("/api/models");const data=await res.json();modelSelect.innerHTML="";if(!res.ok||!data.models?.length)throw new Error(data.error||"Модели не найдены");data.models.forEach(name=>{const opt=document.createElement("option");opt.value=name;opt.textContent=name;modelSelect.appendChild(opt)});setStatus(true,"Ollama подключена")}catch(e){modelSelect.innerHTML='<option value="">Нет доступных моделей</option>';setStatus(false,"Ollama не подключена")}}
-function addMessage(role,text=""){welcome.style.display="none";const row=document.createElement("div");row.className="message "+role;const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"ТЫ":"N";const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=text;row.append(avatar,bubble);messagesEl.appendChild(row);document.getElementById("conversation").scrollTop=document.getElementById("conversation").scrollHeight;return bubble}
-async function sendMessage(){const text=promptEl.value.trim();const model=modelSelect.value;if(!text||busy)return;if(!model){addMessage("assistant","Сначала запусти Ollama и скачай модель. Инструкция есть в README.md.");return}promptEl.value="";promptEl.style.height="auto";history.push({role:"user",content:text});addMessage("user",text);const output=addMessage("assistant","");busy=true;sendBtn.disabled=true;try{const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model,messages:history})});if(!response.ok||!response.body)throw new Error(await response.text()||"Ошибка запроса к Ollama");const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="",answer="";while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const parts=buffer.split("\n\n");buffer=parts.pop()||"";for(const part of parts){const line=part.split("\n").find(x=>x.startsWith("data: "));if(!line)continue;const payload=line.slice(6);if(payload==="[DONE]")continue;const item=JSON.parse(payload);if(item.error)throw new Error(item.error);answer+=item.content||"";output.textContent=answer;document.getElementById("conversation").scrollTop=document.getElementById("conversation").scrollHeight}}history.push({role:"assistant",content:answer});if(!answer)output.textContent="Модель не вернула ответ."}catch(e){output.classList.add("error");output.textContent="Ошибка: "+e.message+"\nПроверь, что Ollama запущена и выбранная модель скачана.";history.pop()}finally{busy=false;sendBtn.disabled=false;promptEl.focus()}}
-sendBtn.addEventListener("click",sendMessage);promptEl.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage()}});promptEl.addEventListener("input",()=>{promptEl.style.height="auto";promptEl.style.height=Math.min(promptEl.scrollHeight,180)+"px"});
-document.getElementById("newChat").addEventListener("click",resetChat);document.getElementById("clearChat").addEventListener("click",resetChat);
-function resetChat(){history=[];messagesEl.innerHTML="";welcome.style.display=""}
-document.querySelectorAll("[data-prompt]").forEach(btn=>btn.addEventListener("click",()=>{promptEl.value=btn.dataset.prompt;promptEl.focus()}));loadModels();
+const MODEL_ID = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
+const $ = id => document.getElementById(id);
+let engine = null, history = [], busy = false;
+const key = "nova-ai-chat-v2";
+function status(ok, text) { $("connection").textContent=text; $("statusDot").classList.toggle("ok",ok); }
+function addMessage(role,text="") {
+  $("welcome").style.display="none";
+  const row=document.createElement("div"); row.className="message "+role;
+  const avatar=document.createElement("div"); avatar.className="avatar"; avatar.textContent=role==="user"?"ТЫ":"N";
+  const bubble=document.createElement("div"); bubble.className="bubble"; bubble.textContent=text;
+  row.append(avatar,bubble); $("messages").appendChild(row);
+  $("conversation").scrollTop=$("conversation").scrollHeight; return bubble;
+}
+function save(){try{localStorage.setItem(key,JSON.stringify(history));}catch{}}
+function restore(){try{const a=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(a)){history=a.filter(x=>["user","assistant"].includes(x.role)&&typeof x.content==="string");history.forEach(x=>addMessage(x.role,x.content));}}catch{history=[];}}
+async function loadModel(){
+  if(engine||busy)return;
+  if(!navigator.gpu){$("engineTitle").textContent="WebGPU не поддерживается";$("engineMessage").textContent="Попробуй актуальный Chrome или Edge и обнови драйвер Radeon. Без WebGPU эта сборка не запустит модель.";status(false,"WebGPU недоступен");return;}
+  $("loadModel").disabled=true;$("loadModel").textContent="Загрузка…";$("engineTitle").textContent="Подготовка модели";status(false,"Загрузка модели");
+  try{
+    const webllm=await import("https://esm.run/@mlc-ai/web-llm");
+    engine=await webllm.CreateMLCEngine(MODEL_ID,{initProgressCallback:r=>{
+      const p=Math.round((r.progress||0)*100);$("progressBar").style.width=p+"%";
+      $("engineTitle").textContent="Загрузка модели · "+p+"%";$("engineMessage").textContent=r.text||"Скачивание и подготовка модели. Не закрывай вкладку.";
+    }});
+    $("engineTitle").textContent="NOVA AI готова";$("engineMessage").textContent="Модель загружена и сохранена в кэше браузера.";
+    $("progressBar").style.width="100%";$("prompt").disabled=false;$("prompt").placeholder="Напиши сообщение NOVA…";$("send").disabled=false;
+    $("loadModel").textContent="Модель загружена";status(true,"Модель готова");
+  }catch(e){engine=null;$("engineTitle").textContent="Не удалось загрузить модель";$("engineMessage").textContent=(e?.message||String(e))+" Проверь WebGPU, драйвер и свободную память.";$("loadModel").disabled=false;$("loadModel").textContent="Повторить загрузку";status(false,"Ошибка загрузки");}
+}
+async function sendMessage(){
+  const text=$("prompt").value.trim();if(!text||busy||!engine)return;
+  $("prompt").value="";$("prompt").style.height="auto";history.push({role:"user",content:text});addMessage("user",text);const out=addMessage("assistant","");
+  busy=true;$("send").disabled=true;
+  try{
+    const stream=await engine.chat.completions.create({messages:[{role:"system",content:"Ты NOVA AI — полезный русскоязычный ИИ-ассистент. Отвечай ясно и точно. Если не знаешь ответа, скажи об этом."},...history],temperature:0.7,stream:true,max_tokens:700});
+    let answer="";for await(const chunk of stream){answer+=chunk.choices?.[0]?.delta?.content||"";out.textContent=answer;$("conversation").scrollTop=$("conversation").scrollHeight;}
+    history.push({role:"assistant",content:answer||"Модель не вернула текст."});save();
+  }catch(e){out.classList.add("error");out.textContent="Ошибка генерации: "+(e?.message||String(e));history.pop();}
+  finally{busy=false;$("send").disabled=false;$("prompt").focus();}
+}
+function reset(){history=[];$("messages").innerHTML="";$("welcome").style.display="";try{localStorage.removeItem(key);}catch{}}
+$("loadModel").addEventListener("click",loadModel);$("send").addEventListener("click",sendMessage);
+$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
+$("prompt").addEventListener("input",()=>{$("prompt").style.height="auto";$("prompt").style.height=Math.min($("prompt").scrollHeight,180)+"px";});
+$("newChat").addEventListener("click",reset);$("clearChat").addEventListener("click",reset);
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.dataset.prompt;$("prompt").focus();}));
+restore();
+if(navigator.gpu){status(true,"WebGPU доступен");}else{status(false,"WebGPU не поддерживается");$("engineTitle").textContent="Нужен браузер с WebGPU";}
